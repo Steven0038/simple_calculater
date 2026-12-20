@@ -4,6 +4,13 @@
 
 A pure **Java 21**, zero-framework high-precision calculator featuring arithmetic operations (`+`, `-`, `*`, `/`), clear, high-precision decimals (`BigDecimal`), negative / `-0` normalization, fail-fast validation, and bounded LIFO Undo / Redo history.
 
+## 🌐 Live Demo on AWS EKS (Shared EKS Cluster & ALB — Zero Extra Cost)
+
+- **🧮 Interactive Calculator UI**: http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/calculator
+- **💚 Health Check**: http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/calculator/health
+
+> Powered purely by JDK 21's built-in `com.sun.net.httpserver.HttpServer` (zero external runtime dependencies), featuring real-time keypad/keyboard input, live LIFO Undo/Redo stack inspection, and one-click demos for lossless snapshot restoration (`1 ÷ 3 → × 0 → Undo`) and fail-fast division-by-zero protection.
+
 ## Architecture Diagrams
 
 ### 1. Component & Design Pattern Architecture (Facade + Command + Memento + Strategy)

@@ -1,0 +1,5 @@
+target/*
+!target/simple-calculator-*.jar
+.git/
+.gitignore
+k8s/
