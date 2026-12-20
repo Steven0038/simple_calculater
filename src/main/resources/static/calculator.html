@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Calculator (Java 21) — 高精度與 Undo/Redo 線上試玩</title>
+  <style>
+    :root {
+      --bg-1: #0b1020;
+      --card: rgba(20, 29, 54, 0.88);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 20% 0%, #1d2d57 0%, var(--bg-1) 55%, #070b16 100%);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.82);
+      backdrop-filter: blur(10px);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
+    .pill {
+      font-size: 0.75rem; padding: 3px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .nav-links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 0.88rem;
+      padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .nav-links a:hover { color: var(--text); border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+    main {
+      max-width: 1080px; margin: 28px auto; padding: 0 20px 40px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.08rem; display: flex; justify-content: space-between; align-items: center; }
+    .screen {
+      background: rgba(9, 14, 28, 0.9); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; text-align: right; margin-bottom: 16px;
+    }
+    .expr { color: var(--muted); font-size: 0.88rem; min-height: 20px; font-family: ui-monospace, monospace; }
+    .main-val {
+      font-size: 2.15rem; font-weight: 700; margin: 6px 0 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      word-break: break-all;
+    }
+    .exact-val { font-size: 0.78rem; color: var(--accent); font-family: ui-monospace, monospace; }
+    .grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    }
+    button {
+      cursor: pointer; border: none; border-radius: 12px; padding: 14px 10px;
+      font-size: 1.05rem; font-weight: 700; color: var(--text);
+      background: rgba(30, 41, 59, 0.9); border: 1px solid var(--border);
+      transition: transform 0.1s, background 0.15s;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); background: rgba(51, 65, 85, 0.95); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-op { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.4); color: #7dd3fc; }
+    .btn-eq { background: linear-gradient(135deg, #f59e0b, #ea580c); border: none; color: #fff; }
+    .btn-action { background: rgba(99, 102, 241, 0.22); border-color: rgba(99, 102, 241, 0.45); font-size: 0.92rem; }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn-demo {
+      width: 100%; text-align: left; font-size: 0.88rem; padding: 11px 14px;
+      margin-bottom: 8px; background: rgba(15, 23, 42, 0.8);
+    }
+    .banner {
+      margin-top: 14px; padding: 11px 14px; border-radius: 12px; font-size: 0.86rem;
+      border: 1px solid var(--border); background: rgba(15, 23, 42, 0.72); line-height: 1.5;
+    }
+    .banner.err { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.12); }
+    .banner.ok { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.12); }
+    .stats {
+      display: flex; gap: 10px; margin-bottom: 12px; font-size: 0.85rem; color: var(--muted);
+    }
+    .stat-box {
+      flex: 1; padding: 10px 12px; border-radius: 12px;
+      background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border);
+    }
+    .stat-box strong { display: block; font-size: 1.15rem; color: var(--text); margin-top: 2px; }
+    .history-list {
+      max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    }
+    .hist-item {
+      padding: 9px 12px; border-radius: 10px; font-size: 0.85rem;
+      background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(148, 163, 184, 0.15);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex; justify-content: space-between;
+    }
+    .mono { font-family: ui-monospace, monospace; color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🧮 Simple Calculator</span>
+      <span class="pill">Pure Java 21 · Zero Framework · Shared EKS ALB</span>
+    </div>
+    <div class="nav-links">
+      <a href="/">🎡 Spin The Wheel Demo</a>
+      <a href="/calculator/health" target="_blank">Health Check</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>
+        <span>高精度計算機（BigDecimal）</span>
+        <button class="btn-action" style="padding:6px 12px;font-size:0.8rem" onclick="resetSession()">重設 Session</button>
+      </h2>
+
+      <div class="screen">
+        <div class="expr" id="exprLine">準備就緒</div>
+        <div class="main-val" id="displayVal">0</div>
+        <div class="exact-val" id="exactVal">內部精確值 (BigDecimal): 0</div>
+      </div>
+
+      <div class="grid">
+        <button class="btn-action" id="btnUndo" disabled onclick="doUndo()">↩ Undo</button>
+        <button class="btn-action" id="btnRedo" disabled onclick="doRedo()">↪ Redo</button>
+        <button class="btn-danger" onclick="doClear()">C 清除</button>
+        <button class="btn-op" onclick="selectOp('DIVIDE', '÷')">÷</button>
+
+        <button onclick="appendDigit('7')">7</button>
+        <button onclick="appendDigit('8')">8</button>
+        <button onclick="appendDigit('9')">9</button>
+        <button class="btn-op" onclick="selectOp('MULTIPLY', '×')">×</button>
+
+        <button onclick="appendDigit('4')">4</button>
+        <button onclick="appendDigit('5')">5</button>
+        <button onclick="appendDigit('6')">6</button>
+        <button class="btn-op" onclick="selectOp('SUBTRACT', '−')">−</button>
+
+        <button onclick="appendDigit('1')">1</button>
+        <button onclick="appendDigit('2')">2</button>
+        <button onclick="appendDigit('3')">3</button>
+        <button class="btn-op" onclick="selectOp('ADD', '+')">+</button>
+
+        <button onclick="toggleSign()">+/−</button>
+        <button onclick="appendDigit('0')">0</button>
+        <button onclick="appendDigit('.')">.</button>
+        <button class="btn-eq" onclick="doEquals()">=</button>
+      </div>
+
+      <div id="statusBox" class="banner">
+        💡 每次運算皆透過後端 Java 21 <code>Calculator</code>（Command + Lightweight Memento + Bounded ArrayDeque）即時計算。
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>📚 LIFO Undo / Redo 歷史堆疊</span>
+        <span class="mono" id="sessionBadge"></span>
+      </h2>
+
+      <div class="stats">
+        <div class="stat-box">Undo 堆疊深度<strong id="undoCount">0</strong></div>
+        <div class="stat-box">Redo 堆疊深度<strong id="redoCount">0</strong></div>
+      </div>
+
+      <button class="btn-demo" onclick="runPrecisionDemo()">
+        ✨ <strong>一鍵示範無損快照</strong>：執行 <code>1 ÷ 3</code> → <code>× 0</code> → <code>Undo</code>（證明不會產生 0.999999 誤差）
+      </button>
+      <button class="btn-demo" onclick="runDivZeroDemo()">
+        🛡️ <strong>一鍵示範 Fail-Fast 防除零</strong>：執行 <code>÷ 0.00</code>（攔截例外且不污染當前數值與歷史）
+      </button>
+
+      <h2 style="margin-top:16px"><span>操作歷史（最新在最上層 / LIFO）</span></h2>
+      <div id="historyList" class="history-list">
+        <div class="mono">尚無運算紀錄</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = window.location.pathname.startsWith('/calculator') ? '/calculator/api' : '/api';
+    let sessionId = sessionStorage.getItem('calc_session_id');
+    if (!sessionId) {
+      sessionId = 'sess-' + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem('calc_session_id', sessionId);
+    }
+    document.getElementById('sessionBadge').textContent = sessionId;
+
+    let serverValue = '0';
+    let inputBuffer = '';
+    let pendingOp = null;       // { op: 'ADD', symbol: '+' }
+    let leftOperand = null;     // string or null (when applying to current)
+
+    function setBanner(msg, cls = '') {
+      const el = document.getElementById('statusBox');
+      el.className = 'banner' + (cls ? ' ' + cls : '');
+      el.innerHTML = msg;
+    }
+
+    async function callApi(endpoint, payload) {
+      const opts = {
+        method: payload === undefined ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Session-Id': sessionId }
+      };
+      if (payload !== undefined) opts.body = JSON.stringify(payload);
+      const res = await fetch(API_BASE + endpoint, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      renderState(data);
+      return data;
+    }
+
+    function renderState(s) {
+      serverValue = s.result;
+      document.getElementById('displayVal').textContent = s.displayResult;
+      document.getElementById('exactVal').textContent =
+        `內部精確值 (BigDecimal): ${s.result} | 固定6位: ${s.fixedScaleDisplayResult}`;
+      document.getElementById('undoCount').textContent = s.undoCount;
+      document.getElementById('redoCount').textContent = s.redoCount;
+      document.getElementById('btnUndo').disabled = !s.canUndo;
+      document.getElementById('btnRedo').disabled = !s.canRedo;
+
+      const list = document.getElementById('historyList');
+      if (!s.history || !s.history.length) {
+        list.innerHTML = '<div class="mono">尚無運算紀錄</div>';
+      } else {
+        list.innerHTML = s.history.map((desc, idx) =>
+          `<div class="hist-item"><span>${escapeHtml(desc)}</span><span class="mono">${idx === 0 ? 'TOP' : '#' + (s.history.length - idx)}</span></div>`
+        ).join('');
+      }
+    }
+
+    function updatePreview() {
+      if (pendingOp) {
+        const leftShown = leftOperand !== null ? leftOperand : serverValue;
+        document.getElementById('exprLine').textContent = `${leftShown} ${pendingOp.symbol} ${inputBuffer}`;
+      } else {
+        document.getElementById('exprLine').textContent = inputBuffer ? '輸入中...' : '準備就緒';
+      }
+      if (inputBuffer) {
+        document.getElementById('displayVal').textContent = inputBuffer;
+      }
+    }
+
+    function appendDigit(ch) {
+      if (ch === '.' && inputBuffer.includes('.')) return;
+      if (ch === '.' && !inputBuffer) inputBuffer = '0.';
+      else inputBuffer += ch;
+      updatePreview();
+    }
+
+    function toggleSign() {
+      if (!inputBuffer) {
+        if (serverValue !== '0') inputBuffer = serverValue.startsWith('-') ? serverValue.slice(1) : '-' + serverValue;
+        else return;
+      } else {
+        inputBuffer = inputBuffer.startsWith('-') ? inputBuffer.slice(1) : '-' + inputBuffer;
+      }
+      updatePreview();
+    }
+
+    async function selectOp(op, symbol) {
+      if (pendingOp && inputBuffer) {
+        await doEquals();
+      }
+      if (inputBuffer) {
+        leftOperand = inputBuffer;
+        inputBuffer = '';
+      } else {
+        leftOperand = null; // apply on top of current serverValue
+      }
+      pendingOp = { op, symbol };
+      updatePreview();
+    }
+
+    async function doEquals() {
+      if (!pendingOp) return;
+      const right = inputBuffer || serverValue;
+      try {
+        if (leftOperand !== null) {
+          await callApi('/calculate', { left: leftOperand, op: pendingOp.op, right });
+          document.getElementById('exprLine').textContent = `${leftOperand} ${pendingOp.symbol} ${right} =`;
+        } else {
+          const prev = serverValue;
+          await callApi('/apply', { op: pendingOp.op, operand: right });
+          document.getElementById('exprLine').textContent = `${prev} ${pendingOp.symbol} ${right} =`;
+        }
+        setBanner('✅ 計算完成並已寫入 LIFO Undo 堆疊。', 'ok');
+      } catch (err) {
+        setBanner('❌ ' + escapeHtml(err.message), 'err');
+      } finally {
+        pendingOp = null;
+        leftOperand = null;
+        inputBuffer = '';
+      }
+    }
+
+    async function doClear() {
+      pendingOp = null;
+      leftOperand = null;
+      inputBuffer = '';
+      try {
+        await callApi('/clear', {});
+        document.getElementById('exprLine').textContent = 'CLEAR（可 Undo 還原）';
+        setBanner('🧹 已清除歸零（此動作保留 Memento 快照，可按 Undo 還原）。');
+      } catch (err) {
+        setBanner('❌ ' + escapeHtml(err.message), 'err');
+      }
+    }
+
+    async function doUndo() {
+      pendingOp = null; leftOperand = null; inputBuffer = '';
+      try {
+        await callApi('/undo', {});
+        document.getElementById('exprLine').textContent = '↩ UNDO';
+        setBanner('↩ 已從 Memento 快照無損還原上一步。', 'ok');
+      } catch (err) {
+        setBanner('❌ ' + escapeHtml(err.message), 'err');
+      }
+    }
+
+    async function doRedo() {
+      pendingOp = null; leftOperand = null; inputBuffer = '';
+      try {
+        await callApi('/redo', {});
+        document.getElementById('exprLine').textContent = '↪ REDO';
+        setBanner('↪ 已重做剛才復原的指令。', 'ok');
+      } catch (err) {
+        setBanner('❌ ' + escapeHtml(err.message), 'err');
+      }
+    }
+
+    async function resetSession() {
+      pendingOp = null; leftOperand = null; inputBuffer = '';
+      await callApi('/reset', {});
+      document.getElementById('exprLine').textContent = '已重設 Session';
+      setBanner('🔄 已建立全新 Calculator 實例。');
+    }
+
+    async function runPrecisionDemo() {
+      try {
+        await callApi('/reset', {});
+        await callApi('/calculate', { left: '1', op: 'DIVIDE', right: '3' });
+        await callApi('/apply', { op: 'MULTIPLY', operand: '0' });
+        const afterUndo = await callApi('/undo', {});
+        document.getElementById('exprLine').textContent = '1 ÷ 3 → × 0 → Undo';
+        setBanner(
+          `✨ <strong>無損快照驗證成功！</strong><code>1 ÷ 3</code> 乘以 <code>0</code> 後執行 <code>Undo</code>，` +
+          `精準還原為 <strong>${escapeHtml(afterUndo.result)}</strong>（顯示 <strong>${escapeHtml(afterUndo.displayResult)}</strong>），完全避免逆運算失真！`,
+          'ok'
+        );
+      } catch (err) {
+        setBanner('❌ ' + escapeHtml(err.message), 'err');
+      }
+    }
+
+    async function runDivZeroDemo() {
+      try {
+        await callApi('/apply', { op: 'DIVIDE', operand: '0.00' });
+      } catch (err) {
+        setBanner(
+          `🛡️ <strong>Fail-Fast 攔截成功！</strong>後端拋出：<code>${escapeHtml(err.message)}</code>；當前數值與 Undo 堆疊皆保持完好不受污染。`,
+          'err'
+        );
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key >= '0' && e.key <= '9') appendDigit(e.key);
+      else if (e.key === '.') appendDigit('.');
+      else if (e.key === '+') selectOp('ADD', '+');
+      else if (e.key === '-') selectOp('SUBTRACT', '−');
+      else if (e.key === '*') selectOp('MULTIPLY', '×');
+      else if (e.key === '/') { e.preventDefault(); selectOp('DIVIDE', '÷'); }
+      else if (e.key === 'Enter' || e.key === '=') doEquals();
+      else if (e.key === 'Escape') doClear();
+    });
+
+    callApi('/state');
+  </script>
+</body>
+</html>

@@ -4,6 +4,13 @@
 
 純 **Java 21** 實作的高精度計算機，無任何框架依賴，完整實作四則運算、清除、高精度小數、負數處理、異常驗證與 LIFO（先進後出）Undo / Redo 機制。
 
+## 🌐 AWS EKS 公開線上試玩（共用 EKS 與 ALB，零額外 AWS 費用）
+
+- **🧮 互動計算機試玩頁**：http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/calculator
+- **💚 Health Check**：http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/calculator/health
+
+> 後端僅使用 JDK 21 內建 `com.sun.net.httpserver.HttpServer`（依然零外部框架相依），支援即時按鍵/鍵盤計算、LIFO Undo/Redo 堆疊視覺化，以及「`1 ÷ 3 → × 0 → Undo` 無損還原」與「`÷ 0.00` Fail-Fast 攔截」一鍵示範。
+
 ## 系統架構圖
 
 ### 1. 模組與設計模式架構（Facade + Command + Memento + Strategy）
