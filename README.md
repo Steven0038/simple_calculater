@@ -1,5 +1,7 @@
 # Simple Calculator (Java 21)
 
+**繁體中文** | [English](README.en.md)
+
 純 **Java 21** 實作的高精度計算機，無任何框架依賴，完整實作四則運算、清除、高精度小數、負數處理、異常驗證與 LIFO（先進後出）Undo / Redo 機制。
 
 ## 系統架構圖
