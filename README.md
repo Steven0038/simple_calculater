@@ -2,6 +2,64 @@
 
 純 **Java 21** 實作的高精度計算機，無任何框架依賴，完整實作四則運算、清除、高精度小數、負數處理、異常驗證與 LIFO（先進後出）Undo / Redo 機制。
 
+## 系統架構圖
+
+### 1. 模組與設計模式架構（Facade + Command + Memento + Strategy）
+
+```mermaid
+flowchart LR
+    Client["Client / Caller"] --> Facade["Calculator (Facade)"]
+
+    subgraph Core["Core Domain & Config"]
+        Facade --> Config["CalculatorConfig\n(scale, roundingMode, maxHistorySize)"]
+        Facade --> Op["Operation (Strategy Enum)\nADD / SUBTRACT / MULTIPLY / DIVIDE"]
+    end
+
+    subgraph HistoryLayer["Command & Bounded History Layer"]
+        Facade --> History["CommandHistory\n(Bounded ArrayDeque: Undo / Redo)"]
+        History --> CmdIface["CalculationCommand (Interface)"]
+        CmdIface --> BinCmd["BinaryOperationCommand\n(Memento: previousValue)"]
+        CmdIface --> UnaryCmd["UnaryApplyCommand\n(Memento: previousValue)"]
+        CmdIface --> ClearCmd["ClearCommand\n(Memento: previousValue)"]
+    end
+
+    subgraph Validation["Fail-Fast Validation"]
+        Op -.-> DivZero["DivisionByZeroException"]
+        Facade -.-> InvalidOp["InvalidOperandException"]
+        History -.-> EmptyHist["EmptyHistoryException"]
+    end
+```
+
+### 2. Undo / Redo 無損快照還原時序（避免逆運算精度遺失）
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Calc as Calculator
+    participant Cmd as CalculationCommand (Memento)
+    participant Hist as CommandHistory (ArrayDeque)
+
+    User->>Calc: calculate("1", DIVIDE, "3")
+    Calc->>Cmd: execute() [save prev = 0]
+    Cmd-->>Calc: result = 0.3333333333
+    Calc->>Hist: pushUndo(cmd) & clearRedo()
+
+    User->>Calc: multiply("0")
+    Calc->>Cmd: execute() [save prev = 0.3333333333]
+    Cmd-->>Calc: result = 0
+    Calc->>Hist: pushUndo(cmd) & clearRedo()
+
+    User->>Calc: undo()
+    Calc->>Hist: popUndo() -> pushRedo(cmd)
+    Calc->>Cmd: undo() [restore Memento]
+    Cmd-->>User: 0.3333333333 (Zero Precision Loss)
+
+    User->>Calc: redo()
+    Calc->>Hist: popRedo() -> pushUndo(cmd)
+    Calc->>Cmd: execute()
+    Cmd-->>User: 0
+```
+
 ## 設計模式與核心架構
 
 | 設計模式 | 對應類別 | 設計動機（為什麼這樣設計） |
